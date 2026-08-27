@@ -1,0 +1,132 @@
+{
+	servers {
+		trusted_proxies static {$FLUXER_EDGE_TRUSTED_PROXIES:private_ranges}
+		trusted_proxies_strict
+		protocols {$FLUXER_EDGE_PROTOCOLS:h1 h2 h3}
+	}
+	{$FLUXER_EDGE_ACME_CA_DIRECTIVE}
+	{$FLUXER_EDGE_ACME_CA_ROOT_DIRECTIVE}
+	{$FLUXER_EDGE_GLOBAL_OPTIONS}
+}
+
+(upstream) {
+	reverse_proxy {args[0]} {
+		header_up X-Forwarded-For {client_ip}
+		header_up X-Real-IP {client_ip}
+		header_up -Forwarded
+	}
+}
+
+(stream) {
+	reverse_proxy {args[0]} {
+		header_up X-Forwarded-For {client_ip}
+		header_up X-Real-IP {client_ip}
+		header_up -Forwarded
+		stream_close_delay 5m
+	}
+}
+
+{$FLUXER_EDGE_SITE_ADDRESS} {
+	{$FLUXER_EDGE_TLS_DIRECTIVE}
+	import /etc/caddy/conf.d/*.caddy
+	encode {$FLUXER_EDGE_ENCODE:zstd gzip}
+
+	@internal {
+		path_regexp (?i)^/+(api(/+(\.|v[0-9]+))*/+(_|internal(/|$)|test(/|$))|media/+_|gateway/+_)
+		not path_regexp (?i)^/+api(/+(\.|v[0-9]+))*/+_health$
+	}
+	handle @internal {
+		respond 404
+	}
+
+	@dotfiles {
+		path */.*
+		not path /.well-known/* /api/* /media/*
+	}
+	handle @dotfiles {
+		respond 404
+	}
+
+	handle /_health {
+		header Cache-Control no-store
+		respond "OK" 200
+	}
+
+	handle /_edge {
+		header Cache-Control no-store
+		respond "{system.hostname}" 200
+	}
+
+	handle /.well-known/fluxer-client-ip {
+		header Cache-Control no-store
+		respond "{client_ip}" 200
+	}
+
+	handle_path /api/* {
+		import stream api:8080
+	}
+
+	handle /gateway {
+		rewrite * /
+		import stream gateway:8080
+	}
+
+	handle_path /gateway/* {
+		import stream gateway:8080
+	}
+
+	handle_path /media/* {
+		import upstream media-proxy:8080
+	}
+
+	handle_path /livekit/* {
+		import stream livekit:7880
+	}
+
+	handle {$FLUXER_ADMIN_BASE_PATH:/admin} {
+		rewrite * /
+		import upstream admin:8080
+	}
+
+	handle_path {$FLUXER_ADMIN_BASE_PATH:/admin}/* {
+		import upstream admin:8080
+	}
+
+	@staticAssets path /web/* /emoji/* /libs/* /avatars/* /badges/* /desktop/*
+	handle @staticAssets {
+		header {
+			defer
+			Access-Control-Allow-Origin *
+		}
+		import upstream static-proxy:8080
+	}
+
+	handle /.well-known/fluxer {
+		import upstream api:8080
+	}
+
+	@publicStats path /.well-known/fluxer-stats /.well-known/fluxer-stats/*
+	handle @publicStats {
+		import upstream api:8080
+	}
+
+	handle /.well-known/webfinger {
+		import upstream api:8080
+	}
+
+	handle {
+		import upstream app-proxy:8080
+	}
+}
+
+:8088 {
+	handle /.well-known/fluxer {
+		import upstream api:8080
+	}
+
+	handle /_edge {
+		respond "{system.hostname}" 200
+	}
+}
+
+import /etc/caddy/conf.d/sites/*.caddy
