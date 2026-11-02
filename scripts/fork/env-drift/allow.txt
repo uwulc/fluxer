@@ -1,0 +1,48 @@
+# Differences between deploy/self-hosting-scylladb and upstream's fluxerd
+# catalog that the fork intends. See env_drift.py for the format.
+
+# ScyllaDB instead of Postgres.
+*  FLUXER_DATABASE_BACKEND              value
+*  NO_PROXY                             value    # scylladb instead of postgres
+*  no_proxy                             value
+*  FLUXER_CASSANDRA_HOSTS               extra
+*  FLUXER_CASSANDRA_PORT                extra
+*  FLUXER_CASSANDRA_KEYSPACE            extra
+*  FLUXER_CASSANDRA_LOCAL_DC            extra
+*  FLUXER_CASSANDRA_USERNAME            extra
+*  FLUXER_CASSANDRA_PASSWORD            extra
+*  FLUXER_POSTGRES_URL                  missing
+*  FLUXER_POSTGRES_HOST                 missing
+*  FLUXER_POSTGRES_PORT                 missing
+*  FLUXER_POSTGRES_DATABASE             missing
+*  FLUXER_POSTGRES_USERNAME             missing
+*  FLUXER_POSTGRES_PASSWORD             missing
+*  FLUXER_POSTGRES_SSL                  missing
+*  FLUXER_POSTGRES_SSL_CA               missing
+*  FLUXER_POSTGRES_PREPARED_STATEMENTS  missing
+*  FLUXER_POSTGRES_KV_TABLE             missing
+*  FLUXER_POSTGRES_MAX_CONNECTIONS      missing
+*  FLUXER_KV_POSTGRES_MAX_BYTES         missing  # Valkey holds the KV data
+*  FLUXER_KV_POSTGRES_MAX_CONNECTIONS   missing
+
+# The worker is its own container here. Upstream runs it inside the api.
+worker  FLUXER_API_WORKER_MODE                           extra
+worker  FLUXER_API_WORKER_ENABLE_CRON_SCHEDULER          extra
+worker  NODE_OPTIONS                                     value  # own heap settings
+worker  FLUXER_API_PORT                                  missing
+worker  FLUXER_SETUP_TOKEN                               missing
+worker  FLUXER_API_EMBEDDED_WORKER                       missing
+worker  FLUXER_API_PRESIGNED_ATTACHMENT_UPLOADS_ENABLED  missing
+worker  FLUXER_OPERATOR_SOCKET_ENABLED                   missing
+
+# Upstream reads these but documents none of them (its own hosted instance's
+# settings and fluxerd internals). Passed through, left out of .env.example.
+*  FLUXER_API_EXTENSIONS           undocumented
+*  FLUXER_DOWNLOADS_BASE_URL       undocumented
+*  FLUXER_EVENTS_REQUEST_FAILURES  undocumented
+*  FLUXER_EVENTS_SPOOL             undocumented
+*  FLUXER_EVENTS_SUBJECT_PREFIX    undocumented
+*  FLUXER_HOSTED_MEDIA_BASE_URL    undocumented
+*  FLUXER_OPERATOR_SOCKET_ENABLED  undocumented
+*  FLUXER_PRICE_ANNOUNCEMENT       undocumented
+*  FLUXER_UNFURL_ENABLED           undocumented
