@@ -488,8 +488,15 @@ impl ScyllaCountStore {
             CountFamily::PollVotes => "answer_id, user_id, created_at",
         };
         let scan_after = match family {
-            CountFamily::Reactions => "(emoji_id, emoji_name, user_id) > (?, ?, ?)",
-            CountFamily::PollVotes => "(answer_id, user_id) > (?, ?)",
+            // ScyllaDB rejects a multi-column relation that doesn't start at
+            // the first clustering column, so message_id goes into the tuple
+            // and gets its own upper bound instead of `message_id = ?`.
+            CountFamily::Reactions => {
+                "(message_id, emoji_id, emoji_name, user_id) > (?, ?, ?, ?) AND (message_id) <= (?)"
+            }
+            CountFamily::PollVotes => {
+                "(message_id, answer_id, user_id) > (?, ?, ?) AND (message_id) <= (?)"
+            }
         };
         let create_state = match family {
             CountFamily::Reactions => format!(
@@ -527,7 +534,7 @@ impl ScyllaCountStore {
             .await?;
         let stmt_scan_after = db
             .prepare(format!(
-                "SELECT {scan_columns} FROM {rows_table} WHERE channel_id = ? AND bucket = ? AND message_id = ? AND {scan_after} LIMIT ?"
+                "SELECT {scan_columns} FROM {rows_table} WHERE channel_id = ? AND bucket = ? AND {scan_after} LIMIT ?"
             ))
             .await?;
         let stmt_commit = db
@@ -785,6 +792,7 @@ impl ScyllaCountStore {
                             *emoji_id,
                             emoji_name.as_str(),
                             *user_id,
+                            message_id,
                             SCAN_PAGE_ROWS,
                         ),
                     )
@@ -800,6 +808,7 @@ impl ScyllaCountStore {
                             message_id,
                             poll_answer_id(*answer_id)?,
                             *user_id,
+                            message_id,
                             SCAN_PAGE_ROWS,
                         ),
                     )

@@ -572,7 +572,7 @@ impl<T: Transport> MessagesShard<T> {
             .await?;
         let stmt_get_reactions_after_emoji = db
             .prepare(
-                "SELECT user_id, emoji_id, emoji_name, emoji_animated, created_at FROM message_reactions WHERE channel_id = ? AND bucket = ? AND message_id = ? AND (emoji_id, emoji_name) > (?, ?) LIMIT ?"
+                "SELECT user_id, emoji_id, emoji_name, emoji_animated, created_at FROM message_reactions WHERE channel_id = ? AND bucket = ? AND (message_id, emoji_id, emoji_name) > (?, ?, ?) AND (message_id) <= (?) LIMIT ?"
             )
             .await?;
         let stmt_get_reaction_by_user = db
@@ -2678,6 +2678,7 @@ impl ScyllaMessagesStorage {
                             message_id,
                             *emoji_id,
                             emoji_name.as_str(),
+                            message_id,
                             1,
                         ),
                     )
